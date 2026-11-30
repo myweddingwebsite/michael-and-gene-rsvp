@@ -759,6 +759,7 @@
             <tr>
               <th data-sort="name">Guest <span class="arrow">&#8597;</span></th>
               <th data-sort="status">Status <span class="arrow">&#8597;</span></th>
+              <th>Food Allergies</th>
               <th>Message to the Couple</th>
               <th data-sort="submittedAt">Submitted <span class="arrow">&#8597;</span></th>
             </tr>
@@ -1314,7 +1315,7 @@
        RESPONSES (INTACT)
     ============================================================ */
     function loadResponsesList() {
-      document.getElementById('responsesBody').innerHTML = Array(5).fill('<tr><td colspan="4"><div class="skel" style="height:20px;"></div></td></tr>').join('');
+      document.getElementById('responsesBody').innerHTML = Array(5).fill('<tr><td colspan="5"><div class="skel" style="height:20px;"></div></td></tr>').join('');
       return runServer('getResponsesList', {
         search: respState.search, filter: respState.filter, sortField: respState.sortField,
         sortDir: respState.sortDir, page: respState.page, pageSize: respState.pageSize
@@ -1342,6 +1343,7 @@
           return '<tr>' +
             '<td data-label="Guest" class="cell-title"><strong>' + escapeHtml(p.name) + '</strong>' + (p.isMain ? '' : ' <span style="color:var(--ink-soft); font-size:11.5px; font-style:italic;">(companion of ' + escapeHtml(p.family) + ')</span>') + '</td>' +
             '<td data-label="Status"><span class="badge ' + badge + '">' + (p.status || 'Pending') + '</span></td>' +
+            '<td data-label="Allergies">' + (p.isMain ? (p.allergies ? escapeHtml(p.allergies) : '<span class="msg-empty">—</span>') : '<span class="msg-empty">—</span>') + '</td>' +
             '<td data-label="Message">' + msgCell + '</td>' +
             '<td data-label="Submitted">' + d + '</td>' +
           '</tr>';
@@ -1427,6 +1429,7 @@
         var flat = rows.map(function(p) {
           return {
             'Guest': p.name, 'Status': p.status || 'Pending',
+            'Food Allergies': p.isMain ? (p.allergies || '') : '',
             'Message to the Couple': p.message || '',
             'Total Attending': p.status === 'Joyfully Accepts' ? 1 : 0,
             'Submitted': p.submittedAt ? new Date(p.submittedAt).toLocaleString() : ''

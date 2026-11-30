@@ -340,6 +340,29 @@
     }
     .attend-toggle input:checked ~ .toggle-label { color: var(--choco); }
 
+    /* ================= FOOD ALLERGIES (shown only when someone is attending) ================= */
+    .allergy-section { padding: 0 50px; position: relative; z-index: 2; display: none; }
+    .allergy-section.show { display: block; animation: allergyIn .45s var(--ease-luxe); }
+    @keyframes allergyIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .allergy-section .req { color: #a3442f; margin-left: 3px; }
+    .allergy-hint { font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 15px; color: var(--ink-muted); margin: -4px 0 10px; }
+    .allergy-options { display: flex; flex-direction: column; gap: 4px; }
+    .allergy-opt { display: flex; align-items: center; gap: 12px; padding: 9px 2px; cursor: pointer; user-select: none;
+      font-family: 'Montserrat', sans-serif; font-size: 14px; color: var(--ink); }
+    .allergy-opt input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .allergy-box { width: 20px; height: 20px; flex-shrink: 0; border: 1.5px solid rgba(74, 44, 31, 0.4); border-radius: 5px; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center; transition: background .25s ease, border-color .25s ease; }
+    .allergy-box::after { content: ""; width: 5px; height: 10px; border: solid var(--ivory); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); opacity: 0; transition: opacity .2s ease; }
+    .allergy-opt input:checked + .allergy-box { background: var(--choco); border-color: var(--choco); }
+    .allergy-opt input:checked + .allergy-box::after { opacity: 1; }
+    .allergy-opt input:focus-visible + .allergy-box { outline: 2px solid var(--champagne); outline-offset: 2px; }
+    .allergy-other-row { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+    .allergy-other-row .allergy-opt { flex-shrink: 0; }
+    .allergy-other-input { flex: 1; min-width: 0; padding: 8px 4px !important; }
+    .allergy-error { display: none; margin-top: 8px; font-size: 12px; color: #a3442f; font-family: 'Montserrat', sans-serif; }
+    .allergy-section.invalid .allergy-error { display: block; }
+    .allergy-section.invalid .allergy-box { border-color: #a3442f; }
+
     /* ================= MESSAGE & SUBMIT ================= */
     .message-section { padding: 0 50px; margin-top: 14px; position: relative; z-index: 2; }
     .btn-wrap { padding: 28px 50px 0; position: relative; z-index: 2; }
@@ -454,12 +477,12 @@
     @media (max-width: 580px) {
       body { padding: 28px 14px 56px; background-attachment: scroll; }
       .card-header, .form-body, .btn-wrap, .note-section, .seat-panel,
-      .guest-section, .deadline-notice, .message-section { padding-left: 24px; padding-right: 24px; }
+      .guest-section, .deadline-notice, .message-section, .allergy-section { padding-left: 24px; padding-right: 24px; }
       .modal-header, .modal-body { padding-left: 20px; padding-right: 20px; }
     }
     @media (max-width: 390px) {
       .card-header, .form-body, .btn-wrap, .note-section, .seat-panel,
-      .guest-section, .deadline-notice, .message-section { padding-left: 18px; padding-right: 18px; }
+      .guest-section, .deadline-notice, .message-section, .allergy-section { padding-left: 18px; padding-right: 18px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
@@ -528,6 +551,25 @@
               <label class="field-label">Confirm Attendance</label>
               <p id="guestHint">Toggle each name below to mark who will be attending.</p>
               <div id="guestFields"></div>
+            </div>
+          </div>
+
+          <!-- FOOD ALLERGIES (only when at least one guest is attending) -->
+          <div class="allergy-section" id="allergySection">
+            <div class="field-group" style="margin-top:6px; margin-bottom:18px;">
+              <span class="field-label" id="allergyLabel">Do you have any food allergies?<span class="req" aria-hidden="true">*</span></span>
+              <p class="allergy-hint">Select all that apply for your party.</p>
+              <div class="allergy-options" role="group" aria-labelledby="allergyLabel">
+                <label class="allergy-opt"><input type="checkbox" name="allergy" value="No"><span class="allergy-box"></span>No</label>
+                <label class="allergy-opt"><input type="checkbox" name="allergy" value="Dairy"><span class="allergy-box"></span>Dairy</label>
+                <label class="allergy-opt"><input type="checkbox" name="allergy" value="Eggs"><span class="allergy-box"></span>Eggs</label>
+                <label class="allergy-opt"><input type="checkbox" name="allergy" value="Nuts"><span class="allergy-box"></span>Nuts</label>
+                <div class="allergy-other-row">
+                  <label class="allergy-opt"><input type="checkbox" name="allergy" value="Other" id="allergyOtherCb"><span class="allergy-box"></span>Other:</label>
+                  <input type="text" id="allergyOther" class="field-input allergy-other-input" maxlength="200" placeholder="Please specify" aria-label="Other food allergy">
+                </div>
+              </div>
+              <p class="allergy-error" id="allergyError" role="alert">Please answer this question.</p>
             </div>
           </div>
 
@@ -763,13 +805,63 @@
       if(!cb||!row) return;
       if(cb.checked){ row.classList.remove('not-attending'); if(lbl) lbl.textContent='Joyfully Accepts'; }
       else { row.classList.add('not-attending'); if(lbl) lbl.textContent='Regretfully Declines'; }
+      updateAllergyVisibility();
     }
+
+    // ---------- Food allergies ----------
+    var allergySection=document.getElementById('allergySection');
+    var allergyOtherCb=document.getElementById('allergyOtherCb');
+    var allergyOther=document.getElementById('allergyOther');
+    function allergyBoxes(){ return Array.prototype.slice.call(document.querySelectorAll('input[name="allergy"]')); }
+    function anyoneAttending(){
+      if(!currentGuest) return false;
+      for (var i = 1; i <= currentGuest.seat; i++) {
+        var cb=document.getElementById('guestAttend'+i), inp=document.getElementById('guest'+i);
+        if (cb && cb.checked && (i === 1 || (inp && inp.value.trim()))) return true;
+      }
+      return false;
+    }
+    function updateAllergyVisibility(){
+      var show = anyoneAttending();
+      allergySection.classList.toggle('show', show);
+      if (!show) allergySection.classList.remove('invalid');
+    }
+    function resetAllergies(){
+      allergyBoxes().forEach(function(b){ b.checked=false; });
+      allergyOther.value=''; allergySection.classList.remove('show','invalid');
+    }
+    allergyBoxes().forEach(function(b){
+      b.addEventListener('change', function(){
+        if (this.checked && this.value === 'No') allergyBoxes().forEach(function(o){ if (o.value !== 'No') o.checked = false; });
+        else if (this.checked) allergyBoxes().forEach(function(o){ if (o.value === 'No') o.checked = false; });
+        if (this === allergyOtherCb && this.checked) allergyOther.focus();
+        if (this.value === 'No' && this.checked) allergyOther.value = '';
+        allergySection.classList.remove('invalid');
+      });
+    });
+    allergyOther.addEventListener('input', function(){
+      if (this.value.trim()) { allergyOtherCb.checked = true; allergyBoxes().forEach(function(o){ if (o.value === 'No') o.checked = false; }); }
+      allergySection.classList.remove('invalid');
+    });
+    // Returns the answer string, or null when the question is shown but not answered
+    function collectAllergies(){
+      if (!anyoneAttending()) return '';
+      var picked = allergyBoxes().filter(function(b){ return b.checked; }).map(function(b){ return b.value; });
+      if (!picked.length) return null;
+      if (picked.indexOf('No') !== -1) return 'No';
+      var other = allergyOther.value.trim();
+      if (picked.indexOf('Other') !== -1 && !other) return null;
+      return picked.map(function(v){ return v === 'Other' ? 'Other: ' + other : v; }).join(', ');
+    }
+
+    document.getElementById('guestFields').addEventListener('input', function(){ updateAllergyVisibility(); });
 
     function showRSVP(d){
       currentGuest=d; seatNumber.textContent=d.seat;
       buildGuestFields(d.seat, d.mode, d.guests || []);
       seatPanel.style.display='block';
       messageToCouple.value='';
+      resetAllergies(); updateAllergyVisibility();
       submitBtn.disabled=false;
     }
     function hideRSVP(){
@@ -777,6 +869,7 @@
       currentGuest=null; seatNumber.textContent='—';
       document.getElementById('guestFields').innerHTML='';
       messageToCouple.value='';
+      resetAllergies();
       submitBtn.disabled=true;
     }
 
@@ -825,9 +918,18 @@
       var mainCb = document.getElementById('guestAttend1');
       var mainStatus = (mainCb && mainCb.checked) ? 'Joyfully Accepts' : 'Regretfully Declines';
 
+      var allergies = collectAllergies();
+      if (allergies === null) {
+        allergySection.classList.add('invalid');
+        document.getElementById('allergyError').textContent = (allergyOtherCb.checked && !allergyOther.value.trim()) ? 'Please specify your other food allergy.' : 'Please answer this question.';
+        allergySection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
       var payload = {
         name: currentGuest.name,
         mainStatus: mainStatus,
+        allergies: allergies,
         message: messageToCouple.value.trim()
       };
       for (var g = 2; g <= currentGuest.seat; g++) {
@@ -871,6 +973,9 @@
         '<div class="summary-row"><span class="summary-label">Attending</span><span class="summary-value">' + (summary.seatCount||0) + '</span></div>' +
         '<div class="summary-row"><span class="summary-label">Guest Name(s)</span>' + namesHtml + '</div>';
 
+      if (summary.allergies) {
+        rows += '<div class="summary-row"><span class="summary-label">Food Allergies</span><span class="summary-value">' + escapeHtml(summary.allergies) + '</span></div>';
+      }
       if (summary.message) {
         rows += '<div class="summary-row" style="flex-direction:column;align-items:flex-start;gap:6px;"><span class="summary-label">Message</span><p class="summary-note">"' + escapeHtml(summary.message) + '"</p></div>';
       }
